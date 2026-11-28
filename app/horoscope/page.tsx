@@ -58,16 +58,25 @@ export default function HoroscopePage() {
   const [selected, setSelected] = useState('leo');
   const [horoscope, setHoroscope] = useState<DailyHoroscope | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    getDailyHoroscope(selected).then((data) => {
-      if (!cancelled) {
-        setHoroscope(data);
-        setLoading(false);
-      }
-    });
+    setFailed(false);
+    getDailyHoroscope(selected)
+      .then((data) => {
+        if (!cancelled) {
+          setHoroscope(data);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFailed(true);
+          setLoading(false);
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -112,7 +121,20 @@ export default function HoroscopePage() {
       </nav>
 
       <AnimatePresence mode="wait">
-        {horoscope && sign && !loading && (
+        {failed && (
+          <motion.p
+            key={`${selected}-fallback`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: 0.15 } }}
+            className="py-16 text-text-secondary"
+          >
+            Reading for this sign is being written. Check back tomorrow
+            morning.
+          </motion.p>
+        )}
+
+        {horoscope && sign && !loading && !failed && (
           <motion.div
             key={selected}
             initial="hidden"
@@ -137,9 +159,9 @@ export default function HoroscopePage() {
 
               <h3 className="mt-12 text-lg text-text-primary">Lucky Numbers</h3>
               <div className="mt-4 flex gap-3">
-                {horoscope.luckyNumbers.map((n) => (
+                {horoscope.luckyNumbers.map((n, i) => (
                   <span
-                    key={n}
+                    key={`${n}-${i}`}
                     className="rounded-tag border border-line bg-surface px-4 py-2 font-mono text-sm text-gold"
                   >
                     {n}

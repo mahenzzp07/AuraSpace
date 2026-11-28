@@ -63,15 +63,27 @@ function hashString(input: string): number {
   return hash;
 }
 
+export const fallbackReading =
+  'Reading for this sign is being written. Check back tomorrow morning.';
+
 export async function getDailyHoroscope(sign: string): Promise<DailyHoroscope> {
   const today = new Date().toISOString().slice(0, 10);
+  const reading = mockReadings[sign] ?? fallbackReading;
   const seed = hashString(`${sign}-${today}`);
 
-  const luckyNumbers = [
-    (seed % 89) + 1,
-    ((seed >> 3) % 89) + 1,
-    ((seed >> 6) % 89) + 1,
-  ].sort((a, b) => a - b);
+  const luckyNumbers: number[] = [];
+  let salt = 0;
+  while (luckyNumbers.length < 3 && salt < 100) {
+    const value = (((seed >> (salt * 7)) ^ (salt * 13)) % 89) + 1;
+    if (!luckyNumbers.includes(value)) {
+      luckyNumbers.push(value);
+    }
+    salt++;
+  }
+  while (luckyNumbers.length < 3) {
+    luckyNumbers.push(luckyNumbers[luckyNumbers.length - 1] + 1);
+  }
+  luckyNumbers.sort((a, b) => a - b);
 
   const compatible = zodiacSigns[(seed >> 9) % zodiacSigns.length];
   const moonPhase = moonPhases[(seed >> 4) % moonPhases.length];
@@ -79,7 +91,7 @@ export async function getDailyHoroscope(sign: string): Promise<DailyHoroscope> {
   return {
     sign,
     date: today,
-    reading: mockReadings[sign],
+    reading,
     luckyNumbers,
     compatibility: `Good energy with ${compatible.name} today`,
     moonPhase,

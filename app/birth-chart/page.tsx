@@ -156,7 +156,7 @@ export default function BirthChartPage() {
               className="mt-16"
             >
               <h2 className="text-3xl text-text-primary">Your natal wheel</h2>
-              <div className="mt-8 rounded-card border border-line bg-surface p-6">
+              <div className="mt-8 rounded-card border border-line bg-surface p-8 sm:p-12">
                 <ChartWheel planets={chart.planets} />
                 <p className="mt-4 text-center font-mono text-xs text-text-secondary">
                   Hover a gold dot to see the planet, its sign and house.

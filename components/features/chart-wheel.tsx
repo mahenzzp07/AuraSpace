@@ -18,7 +18,6 @@ export function ChartWheel({ planets }: { planets: PlanetPosition[] }) {
   useEffect(() => {
     const containerEl = containerRef.current as HTMLDivElement | null;
     if (!containerEl) return;
-
     const container: HTMLDivElement = containerEl;
 
     const chart = echarts.init(container);
@@ -41,28 +40,28 @@ export function ChartWheel({ planets }: { planets: PlanetPosition[] }) {
     container.style.position = 'relative';
     container.appendChild(tooltip);
 
-    function planetPixels() {
-      const w = chart.getWidth();
-      const h = chart.getHeight();
-      const r = PLANET_ORBIT * (Math.min(w, h) / 2);
-      return planets.map((p, i) => {
+    // Dot positions in normalized 0..1 coordinates; the container is
+    // square (aspect-ratio 1/1), so the unit circle maps cleanly
+    function planetDots() {
+      const r = PLANET_ORBIT / 2;
+      return planets.map((p) => {
         const rad = ((houseMidAngle(p.house) - 90) * Math.PI) / 180;
         return {
           planet: p.planet,
           sign: p.sign,
           house: p.house,
-          x: w / 2 + r * Math.cos(rad),
-          y: h / 2 + r * Math.sin(rad),
-          order: i,
+          x: 0.5 + r * Math.cos(rad),
+          y: 0.5 + r * Math.sin(rad),
         };
       });
     }
 
     function render() {
-      const dots = planetPixels();
-
       chart.setOption({
         backgroundColor: 'transparent',
+        grid: { left: 0, right: 0, top: 0, bottom: 0 },
+        xAxis: { type: 'value', min: 0, max: 1, show: false },
+        yAxis: { type: 'value', min: 0, max: 1, show: false },
         series: [
           {
             type: 'pie',
@@ -71,32 +70,80 @@ export function ChartWheel({ planets }: { planets: PlanetPosition[] }) {
             startAngle: 90,
             animationDuration: 500,
             animationEasing: 'cubicOut',
-            label: { show: false },
+            label: {
+              show: true,
+              position: 'inside',
+              color: '#8A8A95',
+              fontFamily: 'var(--font-jetbrains), monospace',
+              fontSize: 11,
+            },
+            labelLine: { show: false },
             data: Array.from({ length: 12 }, (_, i) => ({
               value: 1,
+              name: String(i + 1),
               itemStyle: {
                 color: 'transparent',
-                borderColor: 'rgba(255,255,255,0.06)',
+                borderColor: 'rgba(255,255,255,0.10)',
                 borderWidth: 1,
               },
-              tooltip: { show: false },
             })),
             silent: true,
           },
           {
             type: 'scatter',
-            coordinateSystem: 'none' as never,
             animationDuration: 300,
             animationDelay: (idx: number) => 500 + idx * 50,
             animationEasing: 'cubicOut',
-            symbolSize: 8,
-            data: dots.map((d) => ({
+            symbolSize: 10,
+            symbol: 'circle',
+            data: planetDots().map((d) => ({
               value: [d.x, d.y],
               planet: d.planet,
               sign: d.sign,
               house: d.house,
-              itemStyle: { color: '#C9A962' },
+              itemStyle: {
+                color: '#C9A962',
+                borderColor: '#0A0A0F',
+                borderWidth: 1,
+              },
             })),
+          },
+        ],
+        graphic: [
+          {
+            type: 'circle',
+            left: 'center',
+            top: 'middle',
+            shape: {
+              cx: 0,
+              cy: 0,
+              r: 0,
+            },
+            style: {
+              fill: 'none',
+              stroke: 'rgba(255,255,255,0.14)',
+              lineWidth: 1,
+            },
+            silent: true,
+          },
+        ],
+      });
+
+      // Outer ring stroke sized to the chart's smaller dimension
+      const min = Math.min(chart.getWidth(), chart.getHeight());
+      chart.setOption({
+        graphic: [
+          {
+            type: 'circle',
+            left: 'center',
+            top: 'middle',
+            shape: { cx: 0, cy: 0, r: min / 2 - 1 },
+            style: {
+              fill: 'none',
+              stroke: 'rgba(255,255,255,0.14)',
+              lineWidth: 1,
+            },
+            silent: true,
           },
         ],
       });
@@ -106,9 +153,16 @@ export function ChartWheel({ planets }: { planets: PlanetPosition[] }) {
       const rect = container.getBoundingClientRect();
       const mx = e.clientX - rect.left;
       const my = e.clientY - rect.top;
-      const hit = planetPixels().find(
-        (d) => (mx - d.x) ** 2 + (my - d.y) ** 2 <= 12 ** 2,
-      );
+      const size = Math.min(rect.width, rect.height);
+      const cx = rect.width / 2;
+      const cy = rect.height / 2;
+      const r = PLANET_ORBIT * (size / 2);
+      const hit = planets.find((p) => {
+        const rad = ((houseMidAngle(p.house) - 90) * Math.PI) / 180;
+        const dx = mx - (cx + r * Math.cos(rad));
+        const dy = my - (cy + r * Math.sin(rad));
+        return dx * dx + dy * dy <= 14 * 14;
+      });
       if (hit) {
         tooltip.textContent = `${hit.planet} · ${hit.sign} · House ${hit.house}`;
         tooltip.style.opacity = '1';
@@ -148,7 +202,7 @@ export function ChartWheel({ planets }: { planets: PlanetPosition[] }) {
   return (
     <div
       ref={containerRef}
-      className="h-[320px] w-full min-w-[280px] sm:h-[380px]"
+      className="mx-auto aspect-square w-full max-w-[480px]"
       role="img"
       aria-label="Natal chart wheel with five planets in their houses"
     />

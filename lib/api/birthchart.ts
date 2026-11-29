@@ -6,11 +6,18 @@ export type BigThree = {
   rising: string;
 };
 
+export type PlanetPosition = {
+  planet: string;
+  sign: string;
+  house: number;
+};
+
 export type BirthChart = {
   bigThree: BigThree;
   element: string;
   modality: string;
   rulingPlanet: string;
+  planets: PlanetPosition[];
 };
 
 // Sun sign from calendar date, matching the zodiacSigns date ranges
@@ -71,6 +78,18 @@ export async function calculateBirthChart(
   ];
   const rulingPlanet = sunSign?.rulingPlanet ?? 'Mars';
 
+  // Deterministic planet positions: each planet lands in a sign derived
+  // from the hash, in one of 12 equal houses
+  const planetNames = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars'];
+  const planets: PlanetPosition[] = planetNames.map((name, i) => {
+    const signId = ids[(ids.indexOf(sunId) + ((hash >> (i * 5)) % 12)) % 12];
+    return {
+      planet: name,
+      sign: capitalize(signId),
+      house: (((hash >> (i * 5 + 3)) % 12) + i) % 12 + 1,
+    };
+  });
+
   return {
     bigThree: {
       sun: capitalize(sunId),
@@ -80,5 +99,6 @@ export async function calculateBirthChart(
     element,
     modality,
     rulingPlanet,
+    planets,
   };
 }

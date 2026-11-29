@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { Variants } from 'framer-motion';
 import { PageHeader } from '@/components/layout/page-header';
+import { ChartWheel } from '@/components/features/chart-wheel';
 import {
   calculateBirthChart,
   type BirthChart,
@@ -154,7 +155,17 @@ export default function BirthChartPage() {
               variants={resultsFade}
               className="mt-16"
             >
-              <h2 className="text-3xl text-text-primary">Your Big Three</h2>
+              <h2 className="text-3xl text-text-primary">Your natal wheel</h2>
+              <div className="mt-8 rounded-card border border-line bg-surface p-6">
+                <ChartWheel planets={chart.planets} />
+                <p className="mt-4 text-center font-mono text-xs text-text-secondary">
+                  Hover a gold dot to see the planet, its sign and house.
+                </p>
+              </div>
+
+              <h2 className="mt-16 text-3xl text-text-primary">
+                Your Big Three
+              </h2>
 
               <div className="mt-8 grid gap-6 md:grid-cols-3">
                 {cards.map((c) => (

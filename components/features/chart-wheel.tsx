@@ -21,27 +21,7 @@ export function ChartWheel({ planets }: { planets: PlanetPosition[] }) {
     const container: HTMLDivElement = containerEl;
 
     const chart = echarts.init(container);
-    let tooltip = document.createElement('div');
-    tooltip.style.cssText = [
-      'position:absolute',
-      'pointer-events:none',
-      'background:#1A1A24',
-      'border:1px solid rgba(255,255,255,0.06)',
-      'border-radius:8px',
-      'padding:8px 12px',
-      'color:#E8E6E3',
-      'font-family:var(--font-dm-sans), sans-serif',
-      'font-size:13px',
-      'white-space:nowrap',
-      'opacity:0',
-      'transition:opacity 120ms',
-      'z-index:10',
-    ].join(';');
-    container.style.position = 'relative';
-    container.appendChild(tooltip);
 
-    // Dot positions in normalized 0..1 coordinates; the container is
-    // square (aspect-ratio 1/1), so the unit circle maps cleanly
     function planetDots() {
       const r = PLANET_ORBIT / 2;
       return planets.map((p) => {
@@ -56,12 +36,34 @@ export function ChartWheel({ planets }: { planets: PlanetPosition[] }) {
       });
     }
 
+    type DotData = {
+      value: [number, number];
+      name: string;
+      sign: string;
+      house: number;
+    };
+
     function render() {
       chart.setOption({
         backgroundColor: 'transparent',
-        grid: { left: 0, right: 0, top: 0, bottom: 0 },
-        xAxis: { type: 'value', min: 0, max: 1, show: false },
-        yAxis: { type: 'value', min: 0, max: 1, show: false },
+        tooltip: {
+          show: true,
+          trigger: 'item',
+          backgroundColor: '#12121A',
+          borderColor: 'rgba(255,255,255,0.10)',
+          borderWidth: 1,
+          padding: [8, 12],
+          textStyle: {
+            color: '#E8E6E3',
+            fontFamily: 'var(--font-dm-sans), sans-serif',
+            fontSize: 13,
+          },
+          formatter: (params: { data?: Partial<DotData> }) => {
+            const d = params?.data;
+            if (!d?.name || !d.sign || !d.house) return '';
+            return `${d.name} · ${d.sign} · House ${d.house}`;
+          },
+        },
         series: [
           {
             type: 'pie',
@@ -91,14 +93,15 @@ export function ChartWheel({ planets }: { planets: PlanetPosition[] }) {
           },
           {
             type: 'scatter',
+            cursor: 'pointer',
             animationDuration: 300,
             animationDelay: (idx: number) => 500 + idx * 50,
             animationEasing: 'cubicOut',
             symbolSize: 10,
             symbol: 'circle',
-            data: planetDots().map((d) => ({
+            data: planetDots().map<DotData>((d) => ({
               value: [d.x, d.y],
-              planet: d.planet,
+              name: d.planet,
               sign: d.sign,
               house: d.house,
               itemStyle: {
@@ -114,11 +117,7 @@ export function ChartWheel({ planets }: { planets: PlanetPosition[] }) {
             type: 'circle',
             left: 'center',
             top: 'middle',
-            shape: {
-              cx: 0,
-              cy: 0,
-              r: 0,
-            },
+            shape: { cx: 0, cy: 0, r: 0 },
             style: {
               fill: 'none',
               stroke: 'rgba(255,255,255,0.14)',
@@ -149,36 +148,6 @@ export function ChartWheel({ planets }: { planets: PlanetPosition[] }) {
       });
     }
 
-    function onMove(e: MouseEvent) {
-      const rect = container.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-      const size = Math.min(rect.width, rect.height);
-      const cx = rect.width / 2;
-      const cy = rect.height / 2;
-      const r = PLANET_ORBIT * (size / 2);
-      const hit = planets.find((p) => {
-        const rad = ((houseMidAngle(p.house) - 90) * Math.PI) / 180;
-        const dx = mx - (cx + r * Math.cos(rad));
-        const dy = my - (cy + r * Math.sin(rad));
-        return dx * dx + dy * dy <= 14 * 14;
-      });
-      if (hit) {
-        tooltip.textContent = `${hit.planet} · ${hit.sign} · House ${hit.house}`;
-        tooltip.style.opacity = '1';
-        tooltip.style.left = `${mx + 14}px`;
-        tooltip.style.top = `${my - 10}px`;
-        container.style.cursor = 'pointer';
-      } else {
-        tooltip.style.opacity = '0';
-        container.style.cursor = 'default';
-      }
-    }
-
-    function onLeave() {
-      tooltip.style.opacity = '0';
-    }
-
     render();
 
     const observer = new ResizeObserver(() => {
@@ -186,15 +155,9 @@ export function ChartWheel({ planets }: { planets: PlanetPosition[] }) {
       render();
     });
     observer.observe(container);
-    container.addEventListener('mousemove', onMove);
-    container.addEventListener('mouseleave', onLeave);
 
     return () => {
       observer.disconnect();
-      container.removeEventListener('mousemove', onMove);
-      container.removeEventListener('mouseleave', onLeave);
-      tooltip.remove();
-      tooltip = null!;
       chart.dispose();
     };
   }, [planets]);
